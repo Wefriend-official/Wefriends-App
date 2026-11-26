@@ -25,7 +25,7 @@ body:not(.authenticated) #app,body:not(.authenticated) nav.bottom,body:not(.auth
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const SUPABASE_URL="https://etoswapspxixolqbcvmo.supabase.co";
-const SUPABASE_PUBLISHABLE_KEY=sb_publishable_a5hVIQ7dM-tXwIYXZxFlvw_iaAkth62
+const SUPABASE_PUBLISHABLE_KEY="sb_publishable_a5hVIQ7dM-tXwIYXZxFlvw_iaAkth62"
 let supabaseClient=null;
 function authMessage(msg){const el=document.getElementById("authMessage");if(el)el.textContent=msg;}
 function getSupabaseClient(){if(supabaseClient)return supabaseClient;if(!window.supabase||!window.supabase.createClient)throw new Error("Login library load nahi hui. Internet on karke page refresh karo.");supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);return supabaseClient;}
