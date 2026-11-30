@@ -1,0 +1,6 @@
+{
+  "name": "WeFriend",
+  "description": "Social app for meeting nearby people, joining interest groups, planning private meetups, booking companions, and managing Family Centre privacy.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

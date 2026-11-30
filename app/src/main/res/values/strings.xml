@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">WeFriend</string>
+    <string name="brand_tagline">Meet nearby. Make connections.</string>
+    <string name="demo_badge">SOCIAL · DEMO</string>
+    <string name="auth_title">Login with email</string>
+    <string name="auth_subtitle">Enter your email. We will send you a secure login link or let you continue in this demo session.</string>
+    <string name="auth_email_label">Email address</string>
+    <string name="auth_email_hint">you@example.com</string>
+    <string name="auth_send_link">Send login link</string>
+    <string name="auth_continue_demo">Open WeFriend</string>
+    <string name="action_logout">Log out</string>
+</resources>
