@@ -30,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,21 +48,24 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import coil.compose.AsyncImage
 import com.example.model.StoryItem
-import java.io.File
 
 @Composable
 fun StoryViewerDialog(
     stories: List<StoryItem>,
     activeIndex: Int,
-    authorName: String,
+    fallbackAuthorName: String,
     onSelectIndex: (Int) -> Unit,
-    onToggleLike: (Int) -> Unit,
+    onToggleLike: (StoryItem) -> Unit,
+    onStoryViewed: (StoryItem) -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val story = stories.getOrNull(activeIndex) ?: return
     var showViewersModal by remember { mutableStateOf(false) }
+
+    LaunchedEffect(story.docId) {
+        onStoryViewed(story)
+    }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -102,7 +106,7 @@ fun StoryViewerDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "${story.timeLabel} · ${authorName.ifBlank { "Your story" }}",
+                        text = "${story.timeLabel} · ${story.authorName.ifBlank { fallbackAuthorName.ifBlank { "Story" } }}",
                         style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
                         color = Color.White
                     )
@@ -129,8 +133,8 @@ fun StoryViewerDialog(
                     contentAlignment = Alignment.Center
                 ) {
                     if (story.photoUri.isNotBlank()) {
-                        AsyncImage(
-                            model = File(story.photoUri),
+                        WeFriendMediaImage(
+                            source = story.photoUri,
                             contentDescription = story.text,
                             contentScale = ContentScale.Fit,
                             modifier = Modifier
@@ -166,8 +170,13 @@ fun StoryViewerDialog(
                     color = Color.Black.copy(alpha = 0.55f),
                     modifier = Modifier.fillMaxWidth()
                 ) {
+                    val viewersSummary = if (story.views.isEmpty()) {
+                        "No viewers yet"
+                    } else {
+                        "Viewed by: ${story.views.joinToString(", ")}"
+                    }
                     Text(
-                        text = "Sample viewers: ${story.views.joinToString(", ")}",
+                        text = viewersSummary,
                         style = MaterialTheme.typography.bodySmall,
                         color = Color.White,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
@@ -186,11 +195,11 @@ fun StoryViewerDialog(
                         label = if (story.isLiked) "Liked" else "Like",
                         icon = if (story.isLiked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
                         tint = if (story.isLiked) Color(0xFFFF78BD) else Color.White,
-                        onClick = { onToggleLike(activeIndex) },
+                        onClick = { onToggleLike(story) },
                         modifier = Modifier.testTag("story_like_button")
                     )
                     StoryActionChip(
-                        label = "Viewers",
+                        label = "Viewers (${story.views.size})",
                         icon = Icons.Filled.Visibility,
                         tint = Color.White,
                         onClick = { showViewersModal = true },
@@ -237,7 +246,7 @@ fun StoryViewerDialog(
     if (showViewersModal) {
         ConfirmActionDialog(
             title = "Story viewers",
-            message = "Demo viewers: ${story.views.joinToString(", ")}",
+            message = if (story.views.isEmpty()) "No one has viewed this story yet." else story.views.joinToString(", "),
             confirmText = "OK",
             dismissText = "Close",
             onConfirm = { showViewersModal = false },

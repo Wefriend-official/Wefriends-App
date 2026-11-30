@@ -60,18 +60,18 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
 import com.example.model.AppThemeMode
+import com.example.model.StoryItem
 import com.example.model.WeFriendUiState
 import com.example.ui.components.StoryViewerDialog
 import com.example.ui.components.WeFriendEmptyState
 import com.example.ui.components.WeFriendGhostButton
+import com.example.ui.components.WeFriendMediaImage
 import com.example.ui.components.WeFriendPrimaryButton
 import com.example.ui.components.WeFriendSecondaryButton
 import com.example.ui.components.WeFriendSectionCard
 import com.example.ui.components.WeFriendTextField
 import com.example.ui.theme.LocalWeFriendColors
-import java.io.File
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -85,8 +85,8 @@ fun ProfileScreen(
     onSaveProfile: (name: String, age: String, interests: String, bio: String) -> Unit,
     onAddTextStory: (String) -> Unit,
     onAddPhotoStory: (Uri, String) -> Unit,
-    onDeleteStory: (Int) -> Unit,
-    onToggleStoryLike: (Int) -> Unit,
+    onDeleteStory: (String) -> Unit,
+    onToggleStoryLike: (StoryItem) -> Unit,
     onShowToast: (String) -> Unit
 ) {
     val palette = LocalWeFriendColors.current
@@ -119,7 +119,6 @@ fun ProfileScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Instagram Profile Header Card
         item {
             Column(
                 modifier = Modifier
@@ -127,8 +126,8 @@ fun ProfileScreen(
                     .fillMaxWidth()
             ) {
                 if (state.profile.coverUri.isNotBlank()) {
-                    AsyncImage(
-                        model = File(state.profile.coverUri),
+                    WeFriendMediaImage(
+                        source = state.profile.coverUri,
                         contentDescription = "Profile cover photo",
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
@@ -144,7 +143,6 @@ fun ProfileScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(18.dp)
                 ) {
-                    // IG Circular Story-Ring Avatar
                     Box(
                         modifier = Modifier
                             .size(86.dp)
@@ -166,8 +164,8 @@ fun ProfileScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             if (state.profile.photoUri.isNotBlank()) {
-                                AsyncImage(
-                                    model = File(state.profile.photoUri),
+                                WeFriendMediaImage(
+                                    source = state.profile.photoUri,
                                     contentDescription = "Profile photo",
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.fillMaxSize()
@@ -183,7 +181,6 @@ fun ProfileScreen(
                         }
                     }
 
-                    // 3-Column Instagram Stats
                     Row(
                         modifier = Modifier.weight(1f),
                         horizontalArrangement = Arrangement.SpaceEvenly
@@ -236,7 +233,6 @@ fun ProfileScreen(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // Instagram Edit Profile & Theme Pill Buttons
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -265,7 +261,6 @@ fun ProfileScreen(
             }
         }
 
-        // Expandable Edit Profile & Theme Appearance Card
         if (showEditProfile) {
             item {
                 WeFriendSectionCard(modifier = Modifier.widthIn(max = 600.dp)) {
@@ -400,7 +395,6 @@ fun ProfileScreen(
             }
         }
 
-        // Story Highlights Tray
         item {
             WeFriendSectionCard(modifier = Modifier.widthIn(max = 600.dp)) {
                 Row(
@@ -467,7 +461,7 @@ fun ProfileScreen(
                         }
                     }
 
-                    itemsIndexed(state.stories, key = { _, st -> st.id }) { index, story ->
+                    itemsIndexed(state.stories, key = { _, st -> st.docId }) { index, story ->
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier
@@ -491,8 +485,8 @@ fun ProfileScreen(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     if (story.photoUri.isNotBlank()) {
-                                        AsyncImage(
-                                            model = File(story.photoUri),
+                                        WeFriendMediaImage(
+                                            source = story.photoUri,
                                             contentDescription = story.text,
                                             contentScale = ContentScale.Crop,
                                             modifier = Modifier.fillMaxSize()
@@ -526,7 +520,6 @@ fun ProfileScreen(
             }
         }
 
-        // Instagram 3-column Grid Header
         item {
             Column(modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth()) {
                 Row(
@@ -590,8 +583,8 @@ fun ProfileScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 if (item.second.isNotBlank()) {
-                                    AsyncImage(
-                                        model = File(item.second),
+                                    WeFriendMediaImage(
+                                        source = item.second,
                                         contentDescription = item.first,
                                         contentScale = ContentScale.Crop,
                                         modifier = Modifier.fillMaxSize()
@@ -708,7 +701,7 @@ fun ProfileScreen(
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f)
                                 )
-                                IconButton(onClick = { onDeleteStory(idx) }) {
+                                IconButton(onClick = { onDeleteStory(st.docId) }) {
                                     Icon(
                                         imageVector = Icons.Filled.DeleteOutline,
                                         contentDescription = "Delete story ${idx + 1}",
@@ -734,7 +727,7 @@ fun ProfileScreen(
             StoryViewerDialog(
                 stories = state.stories,
                 activeIndex = safeIdx,
-                authorName = state.profile.name,
+                fallbackAuthorName = state.profile.name,
                 onSelectIndex = { storyViewerIndex = it },
                 onToggleLike = onToggleStoryLike,
                 onDismiss = { storyViewerIndex = null }

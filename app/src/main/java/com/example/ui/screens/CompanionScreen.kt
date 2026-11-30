@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -43,11 +44,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.model.CompanionBooking
 import com.example.model.CompanionListing
 import com.example.model.WeFriendUiState
 import com.example.ui.components.ConfirmActionDialog
@@ -69,16 +72,16 @@ import java.util.TimeZone
 @Composable
 fun CompanionScreen(
     state: WeFriendUiState,
-    onRequestBooking: (name: String, price: Int, date: String, startTime: String) -> Boolean,
-    onCompleteDemoBooking: (Int) -> Unit,
-    onRateBooking: (Int, Int) -> Unit,
+    onRequestBooking: (listing: CompanionListing, date: String, startTime: String) -> Boolean,
+    onCompleteBooking: (String) -> Unit,
+    onRateBooking: (CompanionBooking, Int) -> Unit,
     onCreateListing: (String) -> Unit
 ) {
     val palette = LocalWeFriendColors.current
     var priceInput by remember { mutableStateOf("") }
     var showSafetyDialog by remember { mutableStateOf(false) }
     var bookingTarget by remember { mutableStateOf<CompanionListing?>(null) }
-    var ratingBookingIndex by remember { mutableStateOf<Int?>(null) }
+    var ratingBooking by remember { mutableStateOf<CompanionBooking?>(null) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -128,64 +131,78 @@ fun CompanionScreen(
             }
         }
 
-        items(state.companions, key = { it.name }) { listing ->
-            Row(
-                modifier = Modifier
-                    .widthIn(max = 600.dp)
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(palette.surface)
-                    .border(1.dp, palette.line, RoundedCornerShape(20.dp))
-                    .padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Box(
+        if (state.companions.isEmpty()) {
+            item {
+                WeFriendEmptyState(
+                    message = "No active companion listings yet. Publish a listing below or wait for nearby adult members.",
+                    modifier = Modifier.widthIn(max = 600.dp)
+                )
+            }
+        } else {
+            items(state.companions, key = { it.uid }) { listing ->
+                val isOwnListing = listing.uid == state.currentUserId
+                Row(
                     modifier = Modifier
-                        .size(62.dp)
-                        .clip(androidx.compose.foundation.shape.CircleShape)
-                        .background(androidx.compose.ui.graphics.Brush.linearGradient(palette.igGradient))
-                        .padding(2.5.dp)
+                        .widthIn(max = 600.dp)
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(palette.surface)
+                        .border(1.dp, palette.line, RoundedCornerShape(20.dp))
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Box(
                         modifier = Modifier
-                            .fillMaxSize()
-                            .clip(androidx.compose.foundation.shape.CircleShape)
-                            .background(palette.surface2)
-                            .border(2.dp, palette.surface, androidx.compose.foundation.shape.CircleShape),
-                        contentAlignment = Alignment.Center
+                            .size(62.dp)
+                            .clip(CircleShape)
+                            .background(Brush.linearGradient(palette.igGradient))
+                            .padding(2.5.dp)
                     ) {
-                        Text(text = listing.emoji, fontSize = 25.sp)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(CircleShape)
+                                .background(palette.surface2)
+                                .border(2.dp, palette.surface, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(text = listing.emoji, fontSize = 25.sp)
+                        }
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "${listing.name}, ${listing.age}",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = palette.text
+                        )
+                        Text(
+                            text = "₹${listing.pricePerDay}/day · 10 AM–6 PM",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.muted
+                        )
+                        Text(
+                            text = "★ ${listing.rating} (${listing.reviews} ratings) · ${listing.interest}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.mint
+                        )
+                        Text(
+                            text = "Ranked by verified booking ratings",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.muted
+                        )
+                    }
+                    if (isOwnListing) {
+                        WeFriendBadge(text = "Your listing")
+                    } else {
+                        WeFriendPrimaryButton(
+                            text = "Request",
+                            onClick = { bookingTarget = listing },
+                            small = true,
+                            modifier = Modifier.testTag("request_companion_${listing.uid}")
+                        )
                     }
                 }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "${listing.name}, ${listing.age}",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = palette.text
-                    )
-                    Text(
-                        text = "₹${listing.pricePerDay}/day · 10 AM–6 PM",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.muted
-                    )
-                    Text(
-                        text = "★ ${listing.rating} (${listing.reviews} ratings) · ${listing.interest}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.mint
-                    )
-                    Text(
-                        text = "Ranking based on ratings (demo)",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.muted
-                    )
-                }
-                WeFriendPrimaryButton(
-                    text = "Request",
-                    onClick = { bookingTarget = listing },
-                    small = true,
-                    modifier = Modifier.testTag("request_companion_${listing.name.lowercase()}")
-                )
             }
         }
 
@@ -201,7 +218,8 @@ fun CompanionScreen(
                     WeFriendEmptyState(message = "No bookings yet.")
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        state.companionBookings.forEachIndexed { index, booking ->
+                        state.companionBookings.forEach { booking ->
+                            val isRenter = booking.renterUid == state.currentUserId
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -227,22 +245,25 @@ fun CompanionScreen(
                                 when {
                                     !booking.completed -> {
                                         WeFriendSecondaryButton(
-                                            text = "Mark demo complete",
-                                            onClick = { onCompleteDemoBooking(index) },
+                                            text = "Mark complete",
+                                            onClick = { onCompleteBooking(booking.docId) },
                                             small = true,
-                                            modifier = Modifier.testTag("complete_booking_$index")
+                                            modifier = Modifier.testTag("complete_booking_${booking.docId}")
                                         )
                                     }
                                     booking.rated -> {
                                         WeFriendBadge(text = "Rated")
                                     }
-                                    else -> {
+                                    isRenter -> {
                                         WeFriendPrimaryButton(
                                             text = "Rate",
-                                            onClick = { ratingBookingIndex = index },
+                                            onClick = { ratingBooking = booking },
                                             small = true,
-                                            modifier = Modifier.testTag("rate_booking_$index")
+                                            modifier = Modifier.testTag("rate_booking_${booking.docId}")
                                         )
+                                    }
+                                    else -> {
+                                        WeFriendBadge(text = "Completed")
                                     }
                                 }
                             }
@@ -261,7 +282,7 @@ fun CompanionScreen(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Only adult users can create opt-in listings. Set your per-day price for the 10 AM to 6 PM booking window. Ratings are from completed bookings only in the real app; prevent fake reviews.",
+                    text = "Only adult (18+) profiles can publish opt-in listings. Set your per-day rate for the 10 AM to 6 PM booking window. Ratings are accepted only from completed bookings.",
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.muted
                 )
@@ -276,7 +297,7 @@ fun CompanionScreen(
                 )
                 Spacer(modifier = Modifier.height(10.dp))
                 WeFriendPrimaryButton(
-                    text = "Create listing (demo)",
+                    text = "Publish listing",
                     onClick = { onCreateListing(priceInput) },
                     modifier = Modifier.testTag("create_companion_listing_button")
                 )
@@ -329,7 +350,7 @@ fun CompanionScreen(
                 WeFriendPrimaryButton(
                     text = "Request booking",
                     onClick = {
-                        if (onRequestBooking(target.name, target.pricePerDay, selectedDate, selectedTime)) {
+                        if (onRequestBooking(target, selectedDate, selectedTime)) {
                             bookingTarget = null
                         }
                     },
@@ -402,10 +423,10 @@ fun CompanionScreen(
         }
     }
 
-    ratingBookingIndex?.let { idx ->
+    ratingBooking?.let { booking ->
         var chosenRating by remember { mutableIntStateOf(5) }
         AlertDialog(
-            onDismissRequest = { ratingBookingIndex = null },
+            onDismissRequest = { ratingBooking = null },
             containerColor = palette.surface,
             titleContentColor = palette.text,
             title = { Text("Rate completed booking") },
@@ -439,14 +460,14 @@ fun CompanionScreen(
                 WeFriendPrimaryButton(
                     text = "Submit",
                     onClick = {
-                        onRateBooking(idx, chosenRating)
-                        ratingBookingIndex = null
+                        onRateBooking(booking, chosenRating)
+                        ratingBooking = null
                     },
                     small = true
                 )
             },
             dismissButton = {
-                TextButton(onClick = { ratingBookingIndex = null }) {
+                TextButton(onClick = { ratingBooking = null }) {
                     Text("Cancel", color = palette.muted)
                 }
             }

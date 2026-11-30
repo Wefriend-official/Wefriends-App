@@ -61,13 +61,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
 import com.example.model.CallType
 import com.example.model.ChatMessage
 import com.example.model.PrivateChat
 import com.example.ui.components.ConfirmActionDialog
+import com.example.ui.components.WeFriendMediaImage
 import com.example.ui.theme.LocalWeFriendColors
-import java.io.File
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -75,8 +74,8 @@ fun PrivateChatScreen(
     chat: PrivateChat?,
     onSendMessage: (String) -> Unit,
     onSendPhoto: (Uri) -> Unit,
-    onToggleReaction: (Long) -> Unit,
-    onDeleteMessage: (Long) -> Unit,
+    onToggleReaction: (String) -> Unit,
+    onDeleteMessage: (String) -> Unit,
     onStartCall: (CallType) -> Unit,
     onBack: () -> Unit
 ) {
@@ -199,7 +198,7 @@ fun PrivateChatScreen(
                     .weight(1f)
                     .fillMaxWidth()
             ) {
-                items(chat.messages, key = { it.id }) { msg ->
+                items(chat.messages, key = { it.docId }) { msg ->
                     if (msg.isCallLog) {
                         Box(
                             modifier = Modifier.fillMaxWidth(),
@@ -262,8 +261,8 @@ fun PrivateChatScreen(
                                             }
                                         )
                                         .combinedClickable(
-                                            onClick = { onToggleReaction(msg.id) },
-                                            onLongClick = { messageToDelete = msg }
+                                            onClick = { onToggleReaction(msg.docId) },
+                                            onLongClick = { if (msg.mine) messageToDelete = msg }
                                         )
                                         .padding(
                                             horizontal = if (msg.imageUri.isNotBlank()) 6.dp else 14.dp,
@@ -271,8 +270,8 @@ fun PrivateChatScreen(
                                         )
                                 ) {
                                     if (msg.imageUri.isNotBlank()) {
-                                        AsyncImage(
-                                            model = File(msg.imageUri),
+                                        WeFriendMediaImage(
+                                            source = msg.imageUri,
                                             contentDescription = "Shared photo",
                                             contentScale = ContentScale.Crop,
                                             modifier = Modifier
@@ -410,10 +409,10 @@ fun PrivateChatScreen(
     messageToDelete?.let { msg ->
         ConfirmActionDialog(
             title = "Unsend message?",
-            message = "Remove \"${msg.text}\" from this demo conversation?",
+            message = "Remove \"${msg.text}\" from this conversation?",
             confirmText = "Unsend",
             onConfirm = {
-                onDeleteMessage(msg.id)
+                onDeleteMessage(msg.docId)
                 messageToDelete = null
             },
             onDismiss = { messageToDelete = null }

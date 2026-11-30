@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -34,6 +35,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,34 +51,47 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.CallType
+import com.example.model.FriendContact
+import com.example.model.PrivateChat
 import com.example.model.WeFriendUiState
 import com.example.ui.components.ConfirmActionDialog
 import com.example.ui.components.WeFriendEmptyState
+import com.example.ui.components.WeFriendPrimaryButton
 import com.example.ui.components.WeFriendSectionCard
+import com.example.ui.components.WeFriendTextField
 import com.example.ui.theme.LocalWeFriendColors
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ChatsScreen(
     state: WeFriendUiState,
-    onOpenPrivateChat: (Int) -> Unit,
-    onStartCall: (peerName: String, peerEmoji: String, callType: CallType, chatIndex: Int) -> Unit,
-    onDeletePrivateChat: (Int) -> Unit,
-    onRemoveFriend: (String) -> Unit,
+    onOpenPrivateChat: (String) -> Unit,
+    onStartCall: (PrivateChat, CallType) -> Unit,
+    onDeletePrivateChat: (String) -> Unit,
+    onRemoveFriend: (FriendContact) -> Unit,
+    onUpdateDirectNote: (String) -> Unit,
     onOpenRequests: () -> Unit
 ) {
     val palette = LocalWeFriendColors.current
     var searchQuery by remember { mutableStateOf("") }
-    var chatIndexToDelete by remember { mutableStateOf<Int?>(null) }
-    var friendToRemove by remember { mutableStateOf<String?>(null) }
+    var chatToDelete by remember { mutableStateOf<PrivateChat?>(null) }
+    var friendToRemove by remember { mutableStateOf<FriendContact?>(null) }
+    var showNoteDialog by remember { mutableStateOf(false) }
+
+    val timeFormat = remember { SimpleDateFormat("h:mm a", Locale.US) }
 
     val sortedChats = remember(state.privateChats, searchQuery) {
         state.privateChats
-            .mapIndexed { index, chat -> Triple(index, chat, chat.messages.size) }
-            .filter { (_, chat, _) ->
+            .filter { chat ->
                 searchQuery.isBlank() || chat.name.contains(searchQuery, ignoreCase = true)
             }
-            .sortedByDescending { it.third }
+            .sortedWith(
+                compareByDescending<PrivateChat> { it.messageCount }
+                    .thenByDescending { it.updatedAtMillis }
+            )
     }
 
     LazyColumn(
@@ -125,24 +140,28 @@ fun ChatsScreen(
                 contentPadding = PaddingValues(vertical = 4.dp)
             ) {
                 item {
+                    val notePreview = state.profile.note.ifBlank {
+                        state.profile.interests.split(",").firstOrNull()?.trim()?.ifBlank { "Leave a note" }
+                            ?: "Leave a note"
+                    }
                     NoteAvatarItem(
                         name = "Your note",
-                        emoji = "😊",
-                        noteText = state.profile.interests.split(",").firstOrNull()?.trim()?.ifBlank { "Say hi!" } ?: "Say hi!",
+                        emoji = state.profile.emoji.ifBlank { "😊" },
+                        noteText = notePreview,
                         isOnline = true,
-                        onClick = {}
+                        onClick = { showNoteDialog = true }
                     )
                 }
-                items(state.samplePeople, key = { "note_${it.name}" }) { person ->
-                    val existingChatIdx = state.privateChats.indexOfFirst { it.name == person.name }
+                items(state.nearbyPeople, key = { "note_${it.uid}" }) { person ->
+                    val existingChat = state.privateChats.find { it.peerUid == person.uid }
                     NoteAvatarItem(
                         name = person.name,
                         emoji = person.emoji,
                         noteText = person.note.ifBlank { "Active" },
                         isOnline = person.isOnline,
                         onClick = {
-                            if (existingChatIdx >= 0) {
-                                onOpenPrivateChat(existingChatIdx)
+                            if (existingChat != null) {
+                                onOpenPrivateChat(existingChat.chatId)
                             }
                         }
                     )
@@ -184,16 +203,19 @@ fun ChatsScreen(
         if (sortedChats.isEmpty()) {
             item {
                 WeFriendEmptyState(
-                    message = "Private chats appear after mutual connections.",
+                    message = "Private chats appear after you accept a friend request.",
                     modifier = Modifier.widthIn(max = 600.dp)
                 )
             }
         } else {
-            items(sortedChats.size, key = { idx -> "${sortedChats[idx].first}_${sortedChats[idx].second.name}" }) { rank ->
-                val (originalIndex, chat, count) = sortedChats[rank]
+            items(sortedChats.size, key = { idx -> sortedChats[idx].chatId }) { rank ->
+                val chat = sortedChats[rank]
                 val lastMessage = chat.messages.lastOrNull()
-                val preview = lastMessage?.text ?: "No messages yet"
-                val timeLabel = lastMessage?.timestampLabel ?: "Now"
+                val preview = lastMessage?.text?.ifBlank { chat.lastMessagePreview }
+                    ?: chat.lastMessagePreview.ifBlank { "No messages yet" }
+                val timeLabel = lastMessage?.timestampLabel
+                    ?: if (chat.updatedAtMillis > 0L) timeFormat.format(Date(chat.updatedAtMillis)) else "Now"
+                val count = maxOf(chat.messageCount, chat.messages.size)
 
                 Row(
                     modifier = Modifier
@@ -201,11 +223,11 @@ fun ChatsScreen(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(14.dp))
                         .combinedClickable(
-                            onClick = { onOpenPrivateChat(originalIndex) },
-                            onLongClick = { chatIndexToDelete = originalIndex }
+                            onClick = { onOpenPrivateChat(chat.chatId) },
+                            onLongClick = { chatToDelete = chat }
                         )
                         .padding(horizontal = 4.dp, vertical = 6.dp)
-                        .testTag("open_chat_$originalIndex"),
+                        .testTag("open_chat_${chat.chatId}"),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
@@ -264,8 +286,8 @@ fun ChatsScreen(
                     // Instagram quick Audio & Video call actions right on each DM row
                     Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         IconButton(
-                            onClick = { onStartCall(chat.name, chat.emoji, CallType.AUDIO, originalIndex) },
-                            modifier = Modifier.testTag("chat_row_audio_call_$originalIndex")
+                            onClick = { onStartCall(chat, CallType.AUDIO) },
+                            modifier = Modifier.testTag("chat_row_audio_call_${chat.chatId}")
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.Call,
@@ -275,8 +297,8 @@ fun ChatsScreen(
                             )
                         }
                         IconButton(
-                            onClick = { onStartCall(chat.name, chat.emoji, CallType.VIDEO, originalIndex) },
-                            modifier = Modifier.testTag("chat_row_video_call_$originalIndex")
+                            onClick = { onStartCall(chat, CallType.VIDEO) },
+                            modifier = Modifier.testTag("chat_row_video_call_${chat.chatId}")
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.Videocam,
@@ -300,8 +322,8 @@ fun ChatsScreen(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        state.acceptedFriends.forEach { friendName ->
-                            val chatIdx = state.privateChats.indexOfFirst { it.name == friendName }
+                        state.acceptedFriends.forEach { friend ->
+                            val matchingChat = state.privateChats.find { it.peerUid == friend.uid }
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -309,8 +331,10 @@ fun ChatsScreen(
                                     .background(palette.surface2)
                                     .border(1.dp, palette.line, RoundedCornerShape(12.dp))
                                     .combinedClickable(
-                                        onClick = { if (chatIdx >= 0) onOpenPrivateChat(chatIdx) },
-                                        onLongClick = { friendToRemove = friendName }
+                                        onClick = {
+                                            if (matchingChat != null) onOpenPrivateChat(matchingChat.chatId)
+                                        },
+                                        onLongClick = { friendToRemove = friend }
                                     )
                                     .padding(horizontal = 12.dp, vertical = 10.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -318,7 +342,7 @@ fun ChatsScreen(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = friendName,
+                                        text = friend.name,
                                         style = MaterialTheme.typography.titleMedium,
                                         color = palette.text
                                     )
@@ -328,23 +352,23 @@ fun ChatsScreen(
                                         color = palette.muted
                                     )
                                 }
-                                if (chatIdx >= 0) {
+                                if (matchingChat != null) {
                                     Row {
                                         IconButton(
-                                            onClick = { onStartCall(friendName, "💬", CallType.AUDIO, chatIdx) }
+                                            onClick = { onStartCall(matchingChat, CallType.AUDIO) }
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Filled.Call,
-                                                contentDescription = "Call $friendName",
+                                                contentDescription = "Call ${friend.name}",
                                                 tint = palette.mint
                                             )
                                         }
                                         IconButton(
-                                            onClick = { onStartCall(friendName, "💬", CallType.VIDEO, chatIdx) }
+                                            onClick = { onStartCall(matchingChat, CallType.VIDEO) }
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Filled.Videocam,
-                                                contentDescription = "Video call $friendName",
+                                                contentDescription = "Video call ${friend.name}",
                                                 tint = palette.mint
                                             )
                                         }
@@ -358,24 +382,57 @@ fun ChatsScreen(
         }
     }
 
-    chatIndexToDelete?.let { idx ->
-        ConfirmActionDialog(
-            title = "Delete chat?",
-            message = "This removes the conversation from your chat list in this demo.",
-            onConfirm = {
-                onDeletePrivateChat(idx)
-                chatIndexToDelete = null
+    if (showNoteDialog) {
+        var noteText by remember(state.profile.note) { mutableStateOf(state.profile.note) }
+        AlertDialog(
+            onDismissRequest = { showNoteDialog = false },
+            containerColor = palette.surface,
+            titleContentColor = palette.text,
+            title = { Text("Update your note") },
+            text = {
+                WeFriendTextField(
+                    value = noteText,
+                    onValueChange = { noteText = it.take(120) },
+                    label = "Status note",
+                    placeholder = "Share what you're up to…"
+                )
             },
-            onDismiss = { chatIndexToDelete = null }
+            confirmButton = {
+                WeFriendPrimaryButton(
+                    text = "Share",
+                    onClick = {
+                        onUpdateDirectNote(noteText)
+                        showNoteDialog = false
+                    },
+                    small = true
+                )
+            },
+            dismissButton = {
+                TextButton(onClick = { showNoteDialog = false }) {
+                    Text("Cancel", color = palette.muted)
+                }
+            }
         )
     }
 
-    friendToRemove?.let { name ->
+    chatToDelete?.let { target ->
+        ConfirmActionDialog(
+            title = "Delete chat?",
+            message = "This removes your conversation with ${target.name}.",
+            onConfirm = {
+                onDeletePrivateChat(target.chatId)
+                chatToDelete = null
+            },
+            onDismiss = { chatToDelete = null }
+        )
+    }
+
+    friendToRemove?.let { friend ->
         ConfirmActionDialog(
             title = "Remove friend?",
-            message = "Remove $name from your friends list and delete its chat from this demo?",
+            message = "Remove ${friend.name} from your friends list and delete this chat?",
             onConfirm = {
-                onRemoveFriend(name)
+                onRemoveFriend(friend)
                 friendToRemove = null
             },
             onDismiss = { friendToRemove = null }

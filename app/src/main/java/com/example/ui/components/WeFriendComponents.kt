@@ -44,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -53,9 +54,34 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import com.example.data.WeFriendMediaHelper
 import com.example.model.NearbyPerson
 import com.example.model.SocialGroup
 import com.example.ui.theme.LocalWeFriendColors
+import java.io.File
+
+@Composable
+fun WeFriendMediaImage(
+    source: String,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    contentScale: ContentScale = ContentScale.Crop
+) {
+    val model = androidx.compose.runtime.remember(source) {
+        when {
+            source.startsWith("data:image") -> WeFriendMediaHelper.decodeDataUriBytes(source) ?: source
+            source.startsWith("http") || source.startsWith("content://") -> source
+            else -> File(source)
+        }
+    }
+    AsyncImage(
+        model = model,
+        contentDescription = contentDescription,
+        contentScale = contentScale,
+        modifier = modifier
+    )
+}
 
 @Composable
 fun WeFriendBrandLogo(
@@ -478,12 +504,22 @@ fun PersonCard(
                     .border(2.dp, palette.surface, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
-                Text(text = person.emoji, fontSize = 24.sp)
+                if (person.photoUri.isNotBlank()) {
+                    WeFriendMediaImage(
+                        source = person.photoUri,
+                        contentDescription = person.name,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(53.dp).clip(CircleShape)
+                    )
+                } else {
+                    Text(text = person.emoji, fontSize = 24.sp)
+                }
             }
         }
         Column(modifier = Modifier.weight(1f)) {
+            val heading = if (person.age > 0) "${person.name}, ${person.age}" else person.name
             Text(
-                text = "${person.name}, ${person.age}",
+                text = heading,
                 style = MaterialTheme.typography.titleMedium,
                 color = palette.text,
                 maxLines = 1,
@@ -494,28 +530,30 @@ fun PersonCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = palette.muted
             )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = person.interest,
-                style = MaterialTheme.typography.bodySmall,
-                color = palette.mint,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
+            if (person.interest.isNotBlank()) {
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = person.interest,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.mint,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
         if (isPrimaryAction) {
             WeFriendPrimaryButton(
                 text = actionLabel,
                 onClick = onActionClick,
                 small = true,
-                modifier = Modifier.testTag("person_action_${person.name.lowercase()}")
+                modifier = Modifier.testTag("person_action_${person.uid}")
             )
         } else {
-            WeFriendPrimaryButton(
+            WeFriendSecondaryButton(
                 text = actionLabel,
                 onClick = onActionClick,
                 small = true,
-                modifier = Modifier.testTag("person_action_${person.name.lowercase()}")
+                modifier = Modifier.testTag("person_action_${person.uid}")
             )
         }
     }
@@ -593,14 +631,14 @@ fun GroupListCard(
                     text = "Message",
                     onClick = onPrimaryAction,
                     small = true,
-                    modifier = Modifier.testTag("open_group_${group.id}")
+                    modifier = Modifier.testTag("open_group_${group.docId}")
                 )
             } else {
                 WeFriendPrimaryButton(
                     text = "Join",
                     onClick = onPrimaryAction,
                     small = true,
-                    modifier = Modifier.testTag("join_group_${group.id}")
+                    modifier = Modifier.testTag("join_group_${group.docId}")
                 )
             }
             if (group.admin && onInviteClick != null) {
@@ -608,7 +646,7 @@ fun GroupListCard(
                     text = "Invite",
                     onClick = onInviteClick,
                     small = true,
-                    modifier = Modifier.testTag("invite_group_${group.id}")
+                    modifier = Modifier.testTag("invite_group_${group.docId}")
                 )
             }
         }

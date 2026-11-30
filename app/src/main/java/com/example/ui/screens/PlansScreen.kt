@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -28,7 +27,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.outlined.AddPhotoAlternate
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
@@ -58,23 +56,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.example.model.FriendContact
 import com.example.model.WeFriendUiState
 import com.example.ui.components.WeFriendEmptyState
 import com.example.ui.components.WeFriendGhostButton
 import com.example.ui.components.WeFriendHeroCard
+import com.example.ui.components.WeFriendMediaImage
 import com.example.ui.components.WeFriendPrimaryButton
 import com.example.ui.components.WeFriendSecondaryButton
 import com.example.ui.components.WeFriendSectionCard
 import com.example.ui.components.WeFriendTextField
 import com.example.ui.theme.LocalWeFriendColors
-import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -92,10 +90,10 @@ fun PlansScreen(
         time: String,
         place: String,
         note: String,
-        recipients: List<String>,
+        recipients: List<FriendContact>,
         photoUri: Uri?
     ) -> Boolean,
-    onTogglePlanLike: (Long) -> Unit,
+    onTogglePlanLike: (String) -> Unit,
     onShowToast: (String) -> Unit
 ) {
     val palette = LocalWeFriendColors.current
@@ -105,7 +103,7 @@ fun PlansScreen(
     var place by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
     var selectedPhotoUri by remember { mutableStateOf<Uri?>(null) }
-    val selectedFriends = remember { mutableStateListOf<String>() }
+    val selectedFriendUids = remember { mutableStateListOf<String>() }
 
     var showDatePicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
@@ -126,7 +124,7 @@ fun PlansScreen(
             WeFriendHeroCard(
                 eyebrow = "Private posts to friends",
                 title = "Plans & Posts 📸",
-                subtitle = "Create a plan post and send it only to friends you choose.",
+                subtitle = "Create a plan post and share it privately with friends you choose.",
                 modifier = Modifier.widthIn(max = 600.dp)
             )
         }
@@ -150,7 +148,7 @@ fun PlansScreen(
                     )
                 )
                 Text(
-                    text = "Choose between 1 and 5 km. Posts are shared privately with selected friends.",
+                    text = "Choose between 1 and 5 km. Posts are synced privately to selected friends.",
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.muted
                 )
@@ -166,7 +164,6 @@ fun PlansScreen(
                 )
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // Optional Instagram-style post photo attachment
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -276,7 +273,6 @@ fun PlansScreen(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // User requested: replace "Send to friends only" with "Send a post"
                 Text(
                     text = "Send a post",
                     style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
@@ -300,13 +296,13 @@ fun PlansScreen(
                         )
                     } else {
                         state.acceptedFriends.forEach { friend ->
-                            val checked = selectedFriends.contains(friend)
+                            val checked = selectedFriendUids.contains(friend.uid)
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable {
-                                        if (checked) selectedFriends.remove(friend)
-                                        else selectedFriends.add(friend)
+                                        if (checked) selectedFriendUids.remove(friend.uid)
+                                        else selectedFriendUids.add(friend.uid)
                                     }
                                     .padding(vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically
@@ -314,16 +310,16 @@ fun PlansScreen(
                                 Checkbox(
                                     checked = checked,
                                     onCheckedChange = { isChecked ->
-                                        if (isChecked && !selectedFriends.contains(friend)) {
-                                            selectedFriends.add(friend)
+                                        if (isChecked && !selectedFriendUids.contains(friend.uid)) {
+                                            selectedFriendUids.add(friend.uid)
                                         } else if (!isChecked) {
-                                            selectedFriends.remove(friend)
+                                            selectedFriendUids.remove(friend.uid)
                                         }
                                     },
                                     colors = CheckboxDefaults.colors(checkedColor = palette.mint)
                                 )
                                 Text(
-                                    text = friend,
+                                    text = "${friend.emoji} ${friend.name}",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = palette.text
                                 )
@@ -337,13 +333,14 @@ fun PlansScreen(
                 WeFriendPrimaryButton(
                     text = "➤ Send a post",
                     onClick = {
+                        val recipients = state.acceptedFriends.filter { it.uid in selectedFriendUids }
                         val success = onSendPlan(
                             title,
                             date,
                             time,
                             place,
                             note,
-                            selectedFriends.toList(),
+                            recipients,
                             selectedPhotoUri
                         )
                         if (success) {
@@ -353,7 +350,7 @@ fun PlansScreen(
                             place = ""
                             note = ""
                             selectedPhotoUri = null
-                            selectedFriends.clear()
+                            selectedFriendUids.clear()
                         }
                     },
                     modifier = Modifier
@@ -365,7 +362,7 @@ fun PlansScreen(
 
         item {
             Text(
-                text = "Sent posts",
+                text = "Posts feed",
                 style = MaterialTheme.typography.titleLarge,
                 color = palette.text,
                 modifier = Modifier
@@ -377,13 +374,12 @@ fun PlansScreen(
         if (state.datePlans.isEmpty()) {
             item {
                 WeFriendEmptyState(
-                    message = "No posts sent yet.",
+                    message = "No posts shared yet.",
                     modifier = Modifier.widthIn(max = 600.dp)
                 )
             }
         } else {
-            items(state.datePlans, key = { it.id }) { plan ->
-                // Instagram-style Post Card
+            items(state.datePlans, key = { it.docId }) { plan ->
                 Column(
                     modifier = Modifier
                         .widthIn(max = 600.dp)
@@ -392,7 +388,6 @@ fun PlansScreen(
                         .background(palette.surface)
                         .border(1.dp, palette.line, RoundedCornerShape(16.dp))
                 ) {
-                    // Post Header
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -419,7 +414,7 @@ fun PlansScreen(
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = plan.owner.ifBlank { "You" },
+                                text = plan.owner.ifBlank { "WeFriend User" },
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                 color = palette.text
                             )
@@ -431,10 +426,9 @@ fun PlansScreen(
                         }
                     }
 
-                    // Post Media or Featured Card
                     if (plan.photoUri.isNotBlank()) {
-                        AsyncImage(
-                            model = File(plan.photoUri),
+                        WeFriendMediaImage(
+                            source = plan.photoUri,
                             contentDescription = plan.title,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
@@ -471,14 +465,13 @@ fun PlansScreen(
                         }
                     }
 
-                    // Instagram Action Bar (Like, Comment, Share)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 6.dp, vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        IconButton(onClick = { onTogglePlanLike(plan.id) }) {
+                        IconButton(onClick = { onTogglePlanLike(plan.docId) }) {
                             Icon(
                                 imageVector = if (plan.likedByMe) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
                                 contentDescription = "Like post",
@@ -492,7 +485,7 @@ fun PlansScreen(
                                 tint = palette.text
                             )
                         }
-                        IconButton(onClick = { onShowToast("Post shared with ${plan.recipients.joinToString(", ")}") }) {
+                        IconButton(onClick = { onShowToast("Shared with ${plan.recipients.joinToString(", ")}") }) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Outlined.Send,
                                 contentDescription = "Share post",
@@ -503,7 +496,6 @@ fun PlansScreen(
 
                     HorizontalDivider(color = palette.line, thickness = 0.5.dp)
 
-                    // Caption & Recipients Footer
                     Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
                         if (plan.likesCount > 0) {
                             Text(

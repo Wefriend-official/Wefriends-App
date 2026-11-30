@@ -58,17 +58,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
 import com.example.model.CallType
 import com.example.model.SocialGroup
+import com.example.ui.components.WeFriendMediaImage
 import com.example.ui.theme.LocalWeFriendColors
-import java.io.File
 
 @Composable
 fun GroupChatScreen(
     group: SocialGroup?,
-    onSendMessage: (Long, String) -> Unit,
-    onSendPhoto: (Long, Uri) -> Unit,
+    onSendMessage: (String, String) -> Unit,
+    onSendPhoto: (String, Uri) -> Unit,
     onStartGroupCall: (SocialGroup, CallType) -> Unit,
     onBack: () -> Unit
 ) {
@@ -86,7 +85,7 @@ fun GroupChatScreen(
     val photoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
-        uri?.let { onSendPhoto(group.id, it) }
+        uri?.let { onSendPhoto(group.docId, it) }
     }
 
     LaunchedEffect(group.messages.size) {
@@ -178,7 +177,7 @@ fun GroupChatScreen(
                     .weight(1f)
                     .fillMaxWidth()
             ) {
-                items(group.messages, key = { it.id }) { msg ->
+                items(group.messages, key = { it.docId }) { msg ->
                     if (msg.isCallLog) {
                         Box(
                             modifier = Modifier.fillMaxWidth(),
@@ -238,8 +237,8 @@ fun GroupChatScreen(
                                     )
                             ) {
                                 if (msg.imageUri.isNotBlank()) {
-                                    AsyncImage(
-                                        model = File(msg.imageUri),
+                                    WeFriendMediaImage(
+                                        source = msg.imageUri,
                                         contentDescription = "Group photo",
                                         contentScale = ContentScale.Crop,
                                         modifier = Modifier
@@ -314,7 +313,7 @@ fun GroupChatScreen(
                         keyboardActions = KeyboardActions(
                             onSend = {
                                 if (input.isNotBlank()) {
-                                    onSendMessage(group.id, input)
+                                    onSendMessage(group.docId, input)
                                     input = ""
                                 }
                             }
@@ -328,7 +327,7 @@ fun GroupChatScreen(
                 IconButton(
                     onClick = {
                         if (input.isNotBlank()) {
-                            onSendMessage(group.id, input)
+                            onSendMessage(group.docId, input)
                             input = ""
                         }
                     },

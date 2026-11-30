@@ -29,10 +29,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.example.model.FamilyContactItem
 import com.example.model.WeFriendUiState
 import com.example.ui.components.WeFriendBadge
 import com.example.ui.components.WeFriendHeroCard
 import com.example.ui.components.WeFriendPrimaryButton
+import com.example.ui.components.WeFriendSecondaryButton
 import com.example.ui.components.WeFriendSectionCard
 import com.example.ui.components.WeFriendTextField
 import com.example.ui.theme.LocalWeFriendColors
@@ -40,11 +42,13 @@ import com.example.ui.theme.LocalWeFriendColors
 @Composable
 fun FamilyScreen(
     state: WeFriendUiState,
+    onSaveOwnPhone: (String) -> Boolean,
     onAddFamilyNumber: (String) -> Boolean,
-    onRemoveFamilyNumber: (String) -> Unit
+    onRemoveFamilyNumber: (FamilyContactItem) -> Unit
 ) {
     val palette = LocalWeFriendColors.current
-    var phoneInput by remember { mutableStateOf("") }
+    var ownPhoneInput by remember(state.ownPhoneNumber) { mutableStateOf(state.ownPhoneNumber) }
+    var familyPhoneInput by remember { mutableStateOf("") }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -56,10 +60,47 @@ fun FamilyScreen(
             WeFriendHeroCard(
                 eyebrow = "High-priority privacy · Always on match block",
                 title = "Family Centre 🛡️",
-                subtitle = "Added contacts are matched privately. Matching accounts are hidden from each other across Explore, Plans, Companion and search.",
+                subtitle = "Numbers are hashed with SHA-256 before matching. Matching accounts are mutually hidden across Explore, Plans, and Companion.",
                 isFamilyPriority = true,
                 modifier = Modifier.widthIn(max = 600.dp)
             )
+        }
+
+        item {
+            WeFriendSectionCard(modifier = Modifier.widthIn(max = 600.dp)) {
+                Text(
+                    text = "Your phone number (private)",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = palette.text
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Saved privately on your account so family members who add your number will not see your profile either.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.muted
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                WeFriendTextField(
+                    value = ownPhoneInput,
+                    onValueChange = { ownPhoneInput = it },
+                    label = "Your phone number",
+                    placeholder = "Enter number with country code",
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Phone,
+                        imeAction = ImeAction.Done
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onDone = { onSaveOwnPhone(ownPhoneInput) }
+                    ),
+                    modifier = Modifier.testTag("own_phone_input")
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                WeFriendSecondaryButton(
+                    text = "Save my number",
+                    onClick = { onSaveOwnPhone(ownPhoneInput) },
+                    modifier = Modifier.testTag("save_own_phone_button")
+                )
+            }
         }
 
         item {
@@ -71,9 +112,9 @@ fun FamilyScreen(
                 )
                 Spacer(modifier = Modifier.height(10.dp))
                 WeFriendTextField(
-                    value = phoneInput,
-                    onValueChange = { phoneInput = it },
-                    label = "Phone number",
+                    value = familyPhoneInput,
+                    onValueChange = { familyPhoneInput = it },
+                    label = "Family phone number",
                     placeholder = "Enter number with country code",
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Phone,
@@ -81,7 +122,7 @@ fun FamilyScreen(
                     ),
                     keyboardActions = KeyboardActions(
                         onDone = {
-                            if (onAddFamilyNumber(phoneInput)) phoneInput = ""
+                            if (onAddFamilyNumber(familyPhoneInput)) familyPhoneInput = ""
                         }
                     ),
                     modifier = Modifier.testTag("family_phone_input")
@@ -90,15 +131,15 @@ fun FamilyScreen(
                 WeFriendPrimaryButton(
                     text = "Add number",
                     onClick = {
-                        if (onAddFamilyNumber(phoneInput)) {
-                            phoneInput = ""
+                        if (onAddFamilyNumber(familyPhoneInput)) {
+                            familyPhoneInput = ""
                         }
                     },
                     modifier = Modifier.testTag("add_family_number_button")
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "Prototype only. Real app will verify numbers securely and match registered accounts without exposing the number.",
+                    text = "Only one-way cryptographic hashes are shared for discovery filtering; raw phone numbers remain private to your account.",
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.muted
                 )
@@ -114,20 +155,20 @@ fun FamilyScreen(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Matching accounts should be mutually hidden from discovery permanently while this safety rule is active.",
+                    text = "Matching accounts are mutually hidden across discovery and companion listings while this rule is active.",
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.muted
                 )
                 Spacer(modifier = Modifier.height(10.dp))
 
-                if (state.familyNumbers.isEmpty()) {
+                if (state.familyContacts.isEmpty()) {
                     Text(
                         text = "No family contacts added yet.",
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.muted
                     )
                 } else {
-                    state.familyNumbers.forEach { number ->
+                    state.familyContacts.forEach { contact ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -136,7 +177,7 @@ fun FamilyScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = number,
+                                text = contact.phoneNumber,
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = palette.text,
                                 modifier = Modifier.weight(1f)
@@ -147,7 +188,8 @@ fun FamilyScreen(
                             ) {
                                 WeFriendBadge(text = "Hide rule")
                                 IconButton(
-                                    onClick = { onRemoveFamilyNumber(number) }
+                                    onClick = { onRemoveFamilyNumber(contact) },
+                                    modifier = Modifier.testTag("remove_family_${contact.docId}")
                                 ) {
                                     Icon(
                                         imageVector = Icons.Filled.DeleteOutline,

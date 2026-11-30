@@ -32,7 +32,7 @@ fun PrivacyScreen(
     onToggleVisibility: () -> Unit,
     onToggleInvisible: () -> Unit,
     onClearSessionLocation: () -> Unit,
-    onShowToast: (String) -> Unit
+    onOpenFamilyCentre: () -> Unit
 ) {
     val palette = LocalWeFriendColors.current
 
@@ -71,7 +71,7 @@ fun PrivacyScreen(
                             color = palette.text
                         )
                         Text(
-                            text = "Opt in to discovery",
+                            text = "Opt in to appear in nearby discovery",
                             style = MaterialTheme.typography.bodySmall,
                             color = palette.muted
                         )
@@ -104,7 +104,7 @@ fun PrivacyScreen(
                             color = palette.text
                         )
                         Text(
-                            text = "Hide from discovery lists",
+                            text = "Hide from all nearby discovery lists",
                             style = MaterialTheme.typography.bodySmall,
                             color = palette.muted
                         )
@@ -132,7 +132,7 @@ fun PrivacyScreen(
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "Exact location is not shown to other profiles. This demo uses fake distances only; real location features require permission and a protected backend.",
+                    text = "Exact coordinates are never displayed to other members. When location is shared, WeFriend rounds coordinates to an approximate ~1 km area for distance calculation inside your selected radius.",
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.muted
                 )
@@ -151,9 +151,16 @@ fun PrivacyScreen(
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "Add family numbers in the Family tab to set mutual profile-hide rules for matching accounts. Family hiding should apply across discovery, plans, companion and chat suggestions.",
+                    text = "Add family phone numbers in the Family tab to enforce mutual profile-hiding across Explore discovery, Companion listings, and friend suggestions.",
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.muted
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                WeFriendSecondaryButton(
+                    text = "Open Family Centre",
+                    onClick = onOpenFamilyCentre,
+                    small = true,
+                    modifier = Modifier.testTag("open_family_centre_button")
                 )
             }
         }
@@ -167,39 +174,16 @@ fun PrivacyScreen(
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "Location access is optional and controlled by you. This demo requests device location only when you tap “Use my location”. Coordinates are sent to the selected map provider (Esri or OpenStreetMap) to display the map, but not uploaded to WeFriend servers or saved by this demo. Nearby matching and live location sharing are not connected. In the real app, permissions can be revoked at any time, location use must be limited to selected features, exact coordinates must never be exposed to other users, and retention/deletion rules must be disclosed. These terms do not eliminate the developer’s legal responsibilities or guarantee that location features are risk-free.",
+                    text = "Location access is optional and requested only when you tap “Use my location”. Approximate coordinates (~1 km precision) are stored in your discovery profile while Nearby visibility is active and you can clear your saved location at any time.",
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.muted
                 )
                 Spacer(modifier = Modifier.height(10.dp))
                 WeFriendGhostButton(
-                    text = "Clear session location",
+                    text = "Clear saved location",
                     onClick = onClearSessionLocation,
                     small = true,
                     modifier = Modifier.testTag("clear_session_location_button")
-                )
-            }
-        }
-
-        item {
-            WeFriendSectionCard(modifier = Modifier.widthIn(max = 600.dp)) {
-                Text(
-                    text = "Safety controls",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = palette.text
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = "Blocking, reporting, and account deletion are planned for the backend version.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = palette.muted
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-                WeFriendSecondaryButton(
-                    text = "Safety tools",
-                    onClick = { onShowToast("Safety controls planned for next build") },
-                    small = true,
-                    modifier = Modifier.testTag("safety_tools_button")
                 )
             }
         }

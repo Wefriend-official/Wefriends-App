@@ -29,8 +29,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
@@ -48,7 +51,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -66,7 +68,6 @@ import com.example.ui.components.CallOverlayDialog
 import com.example.ui.components.WeFriendTopHeader
 import com.example.ui.navigation.BottomNavTab
 import com.example.ui.navigation.WeFriendRoute
-import com.example.ui.screens.AuthGateScreen
 import com.example.ui.screens.ChatsScreen
 import com.example.ui.screens.CompanionScreen
 import com.example.ui.screens.ExploreScreen
@@ -85,7 +86,8 @@ import kotlinx.coroutines.delay
 @Composable
 fun WeFriendRoot(
     viewModel: WeFriendViewModel,
-    state: WeFriendUiState
+    state: WeFriendUiState,
+    onLogout: () -> Unit
 ) {
     val palette = LocalWeFriendColors.current
     var activeToast by remember { mutableStateOf<String?>(null) }
@@ -108,31 +110,62 @@ fun WeFriendRoot(
             .fillMaxSize()
             .background(palette.background)
     ) {
-        if (!state.isAuthenticated) {
-            AuthGateScreen(
-                initialEmail = state.authEmail,
-                statusMessage = state.authStatusMessage,
-                linkSentPendingVerify = state.linkSentPendingVerify,
-                onSendMagicLink = viewModel::sendMagicLink,
-                onVerifyDemoLogin = viewModel::completeDemoLogin
-            )
-        } else {
-            WeFriendAppShell(
-                viewModel = viewModel,
-                state = state
-            )
-        }
+        WeFriendAppShell(
+            viewModel = viewModel,
+            state = state,
+            onLogout = onLogout
+        )
 
-        // Active Instagram Audio / Video Call Overlay
+        // Active Real-Time Audio / Video Call Overlay
         state.activeCall?.let { call ->
             CallOverlayDialog(
                 call = call,
+                onAcceptCall = viewModel::acceptCall,
+                onDeclineCall = viewModel::declineCall,
                 onToggleMute = viewModel::toggleCallMute,
                 onToggleSpeaker = viewModel::toggleCallSpeaker,
                 onToggleVideo = viewModel::toggleCallVideo,
                 onFlipCamera = viewModel::flipCallCamera,
                 onEndCall = viewModel::endCall
             )
+        }
+
+        // Non-blocking Firestore/Auth error banner
+        AnimatedVisibility(
+            visible = state.errorBanner != null,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .padding(top = 56.dp, start = 16.dp, end = 16.dp)
+        ) {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = palette.surface2,
+                border = BorderStroke(1.dp, palette.igRed.copy(alpha = 0.65f)),
+                shadowElevation = 8.dp
+            ) {
+                Row(
+                    modifier = Modifier.padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = state.errorBanner.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.text,
+                        modifier = Modifier.weight(1f)
+                    )
+                    IconButton(onClick = viewModel::dismissErrorBanner) {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = "Dismiss error",
+                            tint = palette.muted,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
         }
 
         // Top floating toast
@@ -165,7 +198,8 @@ fun WeFriendRoot(
 @Composable
 private fun WeFriendAppShell(
     viewModel: WeFriendViewModel,
-    state: WeFriendUiState
+    state: WeFriendUiState,
+    onLogout: () -> Unit
 ) {
     val palette = LocalWeFriendColors.current
     val navController = rememberNavController()
@@ -211,7 +245,7 @@ private fun WeFriendAppShell(
                         unreadChatsCount = state.privateChats.size,
                         onOpenRequests = { navController.navigate(WeFriendRoute.Requests) },
                         onOpenChats = { navigateToTab(BottomNavTab.CHATS) },
-                        onLogout = viewModel::logout,
+                        onLogout = onLogout,
                         modifier = Modifier.statusBarsPadding()
                     )
                 } else {
@@ -261,6 +295,8 @@ private fun WeFriendAppShell(
                                 }
                             },
                             onSendFriendRequest = viewModel::sendFriendRequest,
+                            onToggleStoryLike = viewModel::toggleStoryLike,
+                            onStoryViewed = viewModel::markStoryViewed,
                             onOpenRequests = { navController.navigate(WeFriendRoute.Requests) },
                             onOpenProfileStories = { navigateToTab(BottomNavTab.PROFILE) }
                         )
@@ -270,6 +306,7 @@ private fun WeFriendAppShell(
                         RequestsScreen(
                             state = state,
                             onAcceptRequest = viewModel::acceptFriendRequest,
+                            onDeclineRequest = viewModel::declineFriendRequest,
                             onBack = { navController.popBackStack() }
                         )
                     }
@@ -291,17 +328,22 @@ private fun WeFriendAppShell(
 
                     composable<WeFriendRoute.GroupChat> { entry ->
                         val args = entry.toRoute<WeFriendRoute.GroupChat>()
-                        val group = state.groups.find { it.id == args.groupId }
+                        LaunchedEffect(args.groupId) {
+                            viewModel.openGroupChat(args.groupId)
+                        }
+                        val group = state.groups.find { it.docId == args.groupId }
                         GroupChatScreen(
                             group = group,
                             onSendMessage = viewModel::sendGroupMessage,
                             onSendPhoto = viewModel::sendGroupPhotoMessage,
                             onStartGroupCall = { g, callType ->
                                 viewModel.startCall(
+                                    peerUid = g.adminUid,
                                     peerName = g.name,
                                     peerEmoji = g.icon,
+                                    participantUids = g.memberUids,
                                     callType = callType,
-                                    groupId = g.id
+                                    groupId = g.docId
                                 )
                             },
                             onBack = { navController.popBackStack() }
@@ -311,39 +353,47 @@ private fun WeFriendAppShell(
                     composable<WeFriendRoute.Chats> {
                         ChatsScreen(
                             state = state,
-                            onOpenPrivateChat = { idx ->
-                                navController.navigate(WeFriendRoute.PrivateChat(idx))
+                            onOpenPrivateChat = { chatId ->
+                                navController.navigate(WeFriendRoute.PrivateChat(chatId))
                             },
-                            onStartCall = { peerName, peerEmoji, callType, chatIndex ->
+                            onStartCall = { chat, callType ->
                                 viewModel.startCall(
-                                    peerName = peerName,
-                                    peerEmoji = peerEmoji,
+                                    peerUid = chat.peerUid,
+                                    peerName = chat.name,
+                                    peerEmoji = chat.emoji,
+                                    participantUids = listOf(state.currentUserId, chat.peerUid),
                                     callType = callType,
-                                    chatIndex = chatIndex
+                                    chatId = chat.chatId
                                 )
                             },
                             onDeletePrivateChat = viewModel::deletePrivateChat,
                             onRemoveFriend = viewModel::removeFriend,
+                            onUpdateDirectNote = viewModel::updateDirectNote,
                             onOpenRequests = { navController.navigate(WeFriendRoute.Requests) }
                         )
                     }
 
                     composable<WeFriendRoute.PrivateChat> { entry ->
                         val args = entry.toRoute<WeFriendRoute.PrivateChat>()
-                        val chat = state.privateChats.getOrNull(args.chatIndex)
+                        LaunchedEffect(args.chatId) {
+                            viewModel.openPrivateChat(args.chatId)
+                        }
+                        val chat = state.privateChats.find { it.chatId == args.chatId }
                         PrivateChatScreen(
                             chat = chat,
-                            onSendMessage = { text -> viewModel.sendPrivateMessage(args.chatIndex, text) },
-                            onSendPhoto = { uri -> viewModel.sendPrivatePhotoMessage(args.chatIndex, uri) },
-                            onToggleReaction = { msgId -> viewModel.togglePrivateMessageReaction(args.chatIndex, msgId) },
-                            onDeleteMessage = { msgId -> viewModel.deletePrivateMessage(args.chatIndex, msgId) },
+                            onSendMessage = { text -> viewModel.sendPrivateMessage(args.chatId, text) },
+                            onSendPhoto = { uri -> viewModel.sendPrivatePhotoMessage(args.chatId, uri) },
+                            onToggleReaction = { msgId -> viewModel.togglePrivateMessageReaction(args.chatId, msgId) },
+                            onDeleteMessage = { msgId -> viewModel.deletePrivateMessage(args.chatId, msgId) },
                             onStartCall = { callType ->
                                 if (chat != null) {
                                     viewModel.startCall(
+                                        peerUid = chat.peerUid,
                                         peerName = chat.name,
                                         peerEmoji = chat.emoji,
+                                        participantUids = listOf(state.currentUserId, chat.peerUid),
                                         callType = callType,
-                                        chatIndex = args.chatIndex
+                                        chatId = chat.chatId
                                     )
                                 }
                             },
@@ -364,6 +414,7 @@ private fun WeFriendAppShell(
                     composable<WeFriendRoute.Family> {
                         FamilyScreen(
                             state = state,
+                            onSaveOwnPhone = viewModel::saveOwnPhoneNumber,
                             onAddFamilyNumber = viewModel::addFamilyNumber,
                             onRemoveFamilyNumber = viewModel::removeFamilyNumber
                         )
@@ -373,7 +424,7 @@ private fun WeFriendAppShell(
                         CompanionScreen(
                             state = state,
                             onRequestBooking = viewModel::requestCompanionBooking,
-                            onCompleteDemoBooking = viewModel::completeDemoBooking,
+                            onCompleteBooking = viewModel::completeBooking,
                             onRateBooking = viewModel::rateCompanionBooking,
                             onCreateListing = viewModel::createCompanionListing
                         )
@@ -402,7 +453,7 @@ private fun WeFriendAppShell(
                             onToggleVisibility = viewModel::toggleNearbyVisibility,
                             onToggleInvisible = viewModel::toggleInvisibleMode,
                             onClearSessionLocation = viewModel::clearSessionLocation,
-                            onShowToast = viewModel::showInfoToast
+                            onOpenFamilyCentre = { navigateToTab(BottomNavTab.FAMILY) }
                         )
                     }
                 }

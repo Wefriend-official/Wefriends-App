@@ -11,42 +11,31 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.ui.components.WeFriendBrandLogo
 import com.example.ui.components.WeFriendPrimaryButton
-import com.example.ui.components.WeFriendSecondaryButton
-import com.example.ui.components.WeFriendTextField
 import com.example.ui.theme.LocalWeFriendColors
 
 @Composable
 fun AuthGateScreen(
-    initialEmail: String,
+    isSigningIn: Boolean,
     statusMessage: String,
-    linkSentPendingVerify: Boolean,
-    onSendMagicLink: (String) -> Unit,
-    onVerifyDemoLogin: (String) -> Unit
+    onGoogleSignInClick: () -> Unit
 ) {
     val palette = LocalWeFriendColors.current
-    var email by rememberSaveable(initialEmail) { mutableStateOf(initialEmail) }
 
     Box(
         modifier = Modifier
@@ -65,65 +54,54 @@ fun AuthGateScreen(
                 .background(palette.surface)
                 .border(1.dp, palette.mint.copy(alpha = 0.28f), RoundedCornerShape(24.dp))
                 .padding(22.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             WeFriendBrandLogo()
             Text(
-                text = "Login with email",
+                text = "Sign in to WeFriend",
                 style = MaterialTheme.typography.headlineMedium,
                 color = palette.text
             )
             Text(
-                text = "Enter your email. We will prepare a login link for this device to open your WeFriend session.",
-                style = MaterialTheme.typography.bodySmall,
+                text = "Continue with your Google account to sync your profile, friends, chats, stories, and plans in real time.",
+                style = MaterialTheme.typography.bodyMedium,
                 color = palette.muted
             )
 
             Spacer(modifier = Modifier.height(4.dp))
 
-            WeFriendTextField(
-                value = email,
-                onValueChange = { email = it },
-                label = "Email address",
-                placeholder = "you@example.com",
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Email,
-                    imeAction = ImeAction.Done
-                ),
-                keyboardActions = KeyboardActions(
-                    onDone = { onSendMagicLink(email) }
-                ),
-                modifier = Modifier.testTag("auth_email_input")
-            )
-
-            WeFriendPrimaryButton(
-                text = if (linkSentPendingVerify) "Link sent" else "Send login link",
-                onClick = { onSendMagicLink(email) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("auth_send_link_button")
-            )
-
-            if (linkSentPendingVerify) {
-                WeFriendSecondaryButton(
-                    text = "Verify & open WeFriend",
-                    onClick = { onVerifyDemoLogin(email) },
+            if (isSigningIn) {
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("auth_verify_button")
+                        .height(48.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(
+                        color = palette.mint,
+                        modifier = Modifier.size(28.dp)
+                    )
+                }
+            } else {
+                WeFriendPrimaryButton(
+                    text = "Continue with Google",
+                    onClick = onGoogleSignInClick,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("auth_google_signin_button")
                 )
             }
 
             if (statusMessage.isNotBlank()) {
                 Text(
                     text = statusMessage,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = palette.mint2
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.igRed
                 )
             }
 
             Text(
-                text = "Prototype note: Email verification is simulated locally in this Android rewrite. App features use local/demo data.",
+                text = "Your account and privacy controls are protected by Firebase Authentication and Cloud Firestore.",
                 style = MaterialTheme.typography.bodySmall,
                 color = palette.muted
             )

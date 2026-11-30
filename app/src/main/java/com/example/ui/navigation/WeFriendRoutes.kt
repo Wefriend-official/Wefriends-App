@@ -23,9 +23,9 @@ import kotlinx.serialization.Serializable
 sealed interface WeFriendRoute {
     @Serializable data object Explore : WeFriendRoute
     @Serializable data object Groups : WeFriendRoute
-    @Serializable data class GroupChat(val groupId: Long) : WeFriendRoute
+    @Serializable data class GroupChat(val groupId: String) : WeFriendRoute
     @Serializable data object Chats : WeFriendRoute
-    @Serializable data class PrivateChat(val chatIndex: Int) : WeFriendRoute
+    @Serializable data class PrivateChat(val chatId: String) : WeFriendRoute
     @Serializable data object Plans : WeFriendRoute
     @Serializable data object Family : WeFriendRoute
     @Serializable data object Companion : WeFriendRoute

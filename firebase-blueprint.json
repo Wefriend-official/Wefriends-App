@@ -1,0 +1,324 @@
+{
+  "entities": {
+    "UserProfileDoc": {
+      "title": "UserProfileDoc",
+      "description": "Owner-scoped user profile, discovery preferences, and friend UIDs (no PII).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the user." },
+        "name": { "type": "string", "description": "Display name." },
+        "age": { "type": "integer", "description": "User age (0 if unset, else 18-99)." },
+        "bio": { "type": "string", "description": "Short bio." },
+        "interests": { "type": "string", "description": "Comma-separated interests." },
+        "emoji": { "type": "string", "description": "Avatar emoji." },
+        "note": { "type": "string", "description": "Short Direct note." },
+        "photoData": { "type": "string", "description": "Bounded compressed profile photo data URI." },
+        "coverData": { "type": "string", "description": "Bounded compressed cover photo data URI." },
+        "locationVisible": { "type": "boolean", "description": "Whether nearby visibility is enabled." },
+        "invisibleMode": { "type": "boolean", "description": "Whether invisible mode is active." },
+        "discoveryRadiusKm": { "type": "integer", "description": "Discovery radius in km (1-5)." },
+        "approxLat": { "type": "number", "description": "Coarse session latitude." },
+        "approxLon": { "type": "number", "description": "Coarse session longitude." },
+        "selfPhoneHash": { "type": "string", "description": "SHA-256 hash of user's own phone for Family Centre mutual hiding." },
+        "blockedPhoneHashes": { "type": "array", "description": "Bounded list of SHA-256 phone hashes to hide mutually." },
+        "acceptedFriendUids": { "type": "array", "description": "Bounded list of accepted friend UIDs." },
+        "acceptedFriendNames": { "type": "array", "description": "Bounded list of accepted friend names." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["userId", "name", "age", "bio", "interests", "emoji", "note", "locationVisible", "invisibleMode", "discoveryRadiusKm", "blockedPhoneHashes", "acceptedFriendUids", "acceptedFriendNames", "createdAt", "updatedAt"]
+    },
+    "PrivateUserInfo": {
+      "title": "PrivateUserInfo",
+      "description": "Strictly owner-only PII such as email and phone number.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "email": { "type": "string" },
+        "phoneNumber": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "createdAt", "updatedAt"]
+    },
+    "FamilyContact": {
+      "title": "FamilyContact",
+      "description": "Owner-only Family Centre contact entry with normalized phone and hash.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "phoneNumber": { "type": "string" },
+        "phoneHash": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "phoneNumber", "phoneHash", "createdAt", "updatedAt"]
+    },
+    "DiscoveryProfile": {
+      "title": "DiscoveryProfile",
+      "description": "Opt-in public discovery card with coarse location and hash-only Family Centre metadata (no PII).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "age": { "type": "integer" },
+        "bio": { "type": "string" },
+        "interests": { "type": "string" },
+        "emoji": { "type": "string" },
+        "note": { "type": "string" },
+        "photoData": { "type": "string" },
+        "discoverable": { "type": "boolean" },
+        "online": { "type": "boolean" },
+        "approxLat": { "type": "number" },
+        "approxLon": { "type": "number" },
+        "selfPhoneHash": { "type": "string" },
+        "blockedPhoneHashes": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "age", "bio", "interests", "emoji", "note", "discoverable", "online", "blockedPhoneHashes", "createdAt", "updatedAt"]
+    },
+    "FriendRequest": {
+      "title": "FriendRequest",
+      "description": "Friend request between two authenticated users.",
+      "type": "object",
+      "properties": {
+        "fromUid": { "type": "string" },
+        "toUid": { "type": "string" },
+        "fromName": { "type": "string" },
+        "fromAge": { "type": "integer" },
+        "fromEmoji": { "type": "string" },
+        "fromInterests": { "type": "string" },
+        "fromNote": { "type": "string" },
+        "toName": { "type": "string" },
+        "toEmoji": { "type": "string" },
+        "participantUids": { "type": "array" },
+        "status": { "type": "string", "enum": ["pending", "accepted", "declined"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fromUid", "toUid", "fromName", "fromAge", "fromEmoji", "fromInterests", "fromNote", "toName", "toEmoji", "participantUids", "status", "createdAt", "updatedAt"]
+    },
+    "PrivateChatDoc": {
+      "title": "PrivateChatDoc",
+      "description": "1-on-1 private Direct chat metadata.",
+      "type": "object",
+      "properties": {
+        "participantUids": { "type": "array" },
+        "user1Uid": { "type": "string" },
+        "user1Name": { "type": "string" },
+        "user1Emoji": { "type": "string" },
+        "user2Uid": { "type": "string" },
+        "user2Name": { "type": "string" },
+        "user2Emoji": { "type": "string" },
+        "lastMessageText": { "type": "string" },
+        "lastMessageSenderUid": { "type": "string" },
+        "messageCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["participantUids", "user1Uid", "user1Name", "user1Emoji", "user2Uid", "user2Name", "user2Emoji", "lastMessageText", "lastMessageSenderUid", "messageCount", "createdAt", "updatedAt"]
+    },
+    "ChatMessageDoc": {
+      "title": "ChatMessageDoc",
+      "description": "Message inside a private chat or group chat.",
+      "type": "object",
+      "properties": {
+        "memberUids": { "type": "array" },
+        "senderUid": { "type": "string" },
+        "senderName": { "type": "string" },
+        "text": { "type": "string" },
+        "imageData": { "type": "string" },
+        "reaction": { "type": "string" },
+        "callLog": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["memberUids", "senderUid", "senderName", "text", "reaction", "callLog", "createdAt", "updatedAt"]
+    },
+    "SocialGroupDoc": {
+      "title": "SocialGroupDoc",
+      "description": "Community interest group with bounded member list.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "desc": { "type": "string" },
+        "icon": { "type": "string" },
+        "adminUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "invitedHandles": { "type": "array" },
+        "memberCount": { "type": "integer" },
+        "discoverable": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "desc", "icon", "adminUid", "memberUids", "invitedHandles", "memberCount", "discoverable", "createdAt", "updatedAt"]
+    },
+    "PostDoc": {
+      "title": "PostDoc",
+      "description": "Plan/Post shared privately with selected friends.",
+      "type": "object",
+      "properties": {
+        "authorUid": { "type": "string" },
+        "authorName": { "type": "string" },
+        "title": { "type": "string" },
+        "date": { "type": "string" },
+        "time": { "type": "string" },
+        "place": { "type": "string" },
+        "note": { "type": "string" },
+        "radiusKm": { "type": "integer" },
+        "recipientUids": { "type": "array" },
+        "recipientNames": { "type": "array" },
+        "visibleToUids": { "type": "array" },
+        "likedByUids": { "type": "array" },
+        "likesCount": { "type": "integer" },
+        "photoData": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorUid", "authorName", "title", "date", "time", "place", "note", "radiusKm", "recipientUids", "recipientNames", "visibleToUids", "likedByUids", "likesCount", "createdAt", "updatedAt"]
+    },
+    "StoryDoc": {
+      "title": "StoryDoc",
+      "description": "24-hour user story visible to author and friends.",
+      "type": "object",
+      "properties": {
+        "authorUid": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorEmoji": { "type": "string" },
+        "text": { "type": "string" },
+        "photoData": { "type": "string" },
+        "visibleToUids": { "type": "array" },
+        "likedByUids": { "type": "array" },
+        "viewerNames": { "type": "array" },
+        "expiresAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorUid", "authorName", "authorEmoji", "text", "visibleToUids", "likedByUids", "viewerNames", "expiresAtMillis", "createdAt", "updatedAt"]
+    },
+    "CompanionDoc": {
+      "title": "CompanionDoc",
+      "description": "Adult opt-in companion listing with verified rating aggregates.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "age": { "type": "integer" },
+        "emoji": { "type": "string" },
+        "interest": { "type": "string" },
+        "pricePerDay": { "type": "integer" },
+        "ratingSum": { "type": "integer" },
+        "reviews": { "type": "integer" },
+        "rating": { "type": "number" },
+        "active": { "type": "boolean" },
+        "selfPhoneHash": { "type": "string" },
+        "blockedPhoneHashes": { "type": "array" },
+        "lastRatedBookingId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "age", "emoji", "interest", "pricePerDay", "ratingSum", "reviews", "rating", "active", "blockedPhoneHashes", "createdAt", "updatedAt"]
+    },
+    "CompanionBookingDoc": {
+      "title": "CompanionBookingDoc",
+      "description": "10 AM - 6 PM companion booking request and completion/rating record.",
+      "type": "object",
+      "properties": {
+        "renterUid": { "type": "string" },
+        "renterName": { "type": "string" },
+        "companionUid": { "type": "string" },
+        "companionName": { "type": "string" },
+        "participantUids": { "type": "array" },
+        "pricePerDay": { "type": "integer" },
+        "date": { "type": "string" },
+        "startTime": { "type": "string" },
+        "status": { "type": "string", "enum": ["requested", "completed"] },
+        "rated": { "type": "boolean" },
+        "ratingGiven": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["renterUid", "renterName", "companionUid", "companionName", "participantUids", "pricePerDay", "date", "startTime", "status", "rated", "ratingGiven", "createdAt", "updatedAt"]
+    },
+    "CallSignalingDoc": {
+      "title": "CallSignalingDoc",
+      "description": "Real-time Firestore audio/video call signaling session.",
+      "type": "object",
+      "properties": {
+        "callerUid": { "type": "string" },
+        "callerName": { "type": "string" },
+        "callerEmoji": { "type": "string" },
+        "calleeUid": { "type": "string" },
+        "calleeName": { "type": "string" },
+        "calleeEmoji": { "type": "string" },
+        "participantUids": { "type": "array" },
+        "callType": { "type": "string", "enum": ["AUDIO", "VIDEO"] },
+        "status": { "type": "string", "enum": ["ringing", "connected", "ended", "declined"] },
+        "chatId": { "type": "string" },
+        "groupId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["callerUid", "callerName", "callerEmoji", "calleeUid", "calleeName", "calleeEmoji", "participantUids", "callType", "status", "chatId", "groupId", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfileDoc" },
+      "description": "Owner-only user profile and privacy preferences."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/PrivateUserInfo" },
+      "description": "Owner-only PII (email, phone number)."
+    },
+    "/users/{userId}/family_contacts/{contactId}": {
+      "schema": { "$ref": "#/entities/FamilyContact" },
+      "description": "Owner-only Family Centre contact phone numbers and hashes."
+    },
+    "/discovery_profiles/{userId}": {
+      "schema": { "$ref": "#/entities/DiscoveryProfile" },
+      "description": "Opt-in public discovery profiles (no PII)."
+    },
+    "/friend_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/FriendRequest" },
+      "description": "Friend requests scoped to sender and recipient."
+    },
+    "/chats/{chatId}": {
+      "schema": { "$ref": "#/entities/PrivateChatDoc" },
+      "description": "1-on-1 Direct message thread headers."
+    },
+    "/chats/{chatId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessageDoc" },
+      "description": "Messages in a 1-on-1 Direct chat with denormalized memberUids."
+    },
+    "/groups/{groupId}": {
+      "schema": { "$ref": "#/entities/SocialGroupDoc" },
+      "description": "Community groups."
+    },
+    "/groups/{groupId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessageDoc" },
+      "description": "Messages in a group chat with denormalized memberUids."
+    },
+    "/posts/{postId}": {
+      "schema": { "$ref": "#/entities/PostDoc" },
+      "description": "Private posts/plans shared with selected friends."
+    },
+    "/stories/{storyId}": {
+      "schema": { "$ref": "#/entities/StoryDoc" },
+      "description": "User stories visible to author and friends."
+    },
+    "/companions/{userId}": {
+      "schema": { "$ref": "#/entities/CompanionDoc" },
+      "description": "Opt-in adult companion listings."
+    },
+    "/companion_bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/CompanionBookingDoc" },
+      "description": "Companion bookings scoped to renter and companion."
+    },
+    "/calls/{callId}": {
+      "schema": { "$ref": "#/entities/CallSignalingDoc" },
+      "description": "Real-time audio/video call signaling sessions."
+    }
+  }
+}

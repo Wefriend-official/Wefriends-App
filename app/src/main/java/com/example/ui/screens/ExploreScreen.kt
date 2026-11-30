@@ -56,12 +56,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.example.model.MapLayerMode
+import com.example.model.NearbyPerson
+import com.example.model.StoryItem
 import com.example.model.WeFriendUiState
 import com.example.ui.components.ConfirmActionDialog
 import com.example.ui.components.NearbyMapCard
 import com.example.ui.components.PersonCard
+import com.example.ui.components.StoryViewerDialog
 import com.example.ui.components.WeFriendEmptyState
 import com.example.ui.components.WeFriendGhostButton
+import com.example.ui.components.WeFriendMediaImage
 import com.example.ui.components.WeFriendPrimaryButton
 import com.example.ui.components.WeFriendSecondaryButton
 import com.example.ui.components.WeFriendSectionCard
@@ -79,13 +83,17 @@ fun ExploreScreen(
     onToggleInvisible: () -> Unit,
     onSelectMapLayer: (MapLayerMode) -> Unit,
     onRecenterMap: () -> Unit,
-    onSendFriendRequest: (String) -> Unit,
+    onSendFriendRequest: (NearbyPerson) -> Unit,
+    onToggleStoryLike: (StoryItem) -> Unit,
+    onStoryViewed: (StoryItem) -> Unit,
     onOpenRequests: () -> Unit,
     onOpenProfileStories: () -> Unit
 ) {
     val palette = LocalWeFriendColors.current
     val context = LocalContext.current
     var showLocationConsentDialog by remember { mutableStateOf(false) }
+    var activeStoryList by remember { mutableStateOf<List<StoryItem>>(emptyList()) }
+    var activeStoryIndex by remember { mutableStateOf<Int?>(null) }
 
     val locationLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
@@ -103,10 +111,20 @@ fun ExploreScreen(
         }
     }
 
-    val visiblePeople = remember(state.samplePeople, state.sentRequests, state.acceptedFriends) {
-        state.samplePeople.filter {
-            !state.sentRequests.contains(it.name) && !state.acceptedFriends.contains(it.name)
+    val sentUidSet = remember(state.sentRequests) { state.sentRequests.map { it.toUid }.toSet() }
+    val acceptedUidSet = remember(state.acceptedFriends) { state.acceptedFriends.map { it.uid }.toSet() }
+    val incomingUidSet = remember(state.incomingRequests) { state.incomingRequests.map { it.fromUid }.toSet() }
+
+    val visiblePeople = remember(state.nearbyPeople, sentUidSet, acceptedUidSet, incomingUidSet) {
+        state.nearbyPeople.filter { person ->
+            !sentUidSet.contains(person.uid) &&
+                !acceptedUidSet.contains(person.uid) &&
+                !incomingUidSet.contains(person.uid)
         }
+    }
+
+    val friendStoryAuthors = remember(state.friendStories) {
+        state.friendStories.groupBy { it.authorUid }.values.toList()
     }
 
     LazyColumn(
@@ -129,7 +147,14 @@ fun ExploreScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
                             .width(72.dp)
-                            .clickable { onOpenProfileStories() }
+                            .clickable {
+                                if (state.stories.isNotEmpty()) {
+                                    activeStoryList = state.stories
+                                    activeStoryIndex = 0
+                                } else {
+                                    onOpenProfileStories()
+                                }
+                            }
                             .testTag("explore_your_story")
                     ) {
                         Box(contentAlignment = Alignment.BottomEnd) {
@@ -154,7 +179,15 @@ fun ExploreScreen(
                                         .border(2.dp, palette.background, CircleShape),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Text(text = "👤", fontSize = 24.sp)
+                                    if (state.profile.photoUri.isNotBlank()) {
+                                        WeFriendMediaImage(
+                                            source = state.profile.photoUri,
+                                            contentDescription = "Your story",
+                                            modifier = Modifier.fillMaxSize().clip(CircleShape)
+                                        )
+                                    } else {
+                                        Text(text = state.profile.emoji.ifBlank { "👤" }, fontSize = 24.sp)
+                                    }
                                 }
                             }
                             Box(
@@ -162,7 +195,8 @@ fun ExploreScreen(
                                     .size(22.dp)
                                     .clip(CircleShape)
                                     .background(palette.mint)
-                                    .border(2.dp, palette.background, CircleShape),
+                                    .border(2.dp, palette.background, CircleShape)
+                                    .clickable { onOpenProfileStories() },
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
@@ -183,10 +217,16 @@ fun ExploreScreen(
                     }
                 }
 
-                items(state.samplePeople + state.incomingRequests, key = { "story_${it.name}" }) { person ->
+                items(friendStoryAuthors, key = { "story_author_${it.first().authorUid}" }) { authorStories ->
+                    val lead = authorStories.first()
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.width(72.dp)
+                        modifier = Modifier
+                            .width(72.dp)
+                            .clickable {
+                                activeStoryList = authorStories
+                                activeStoryIndex = 0
+                            }
                     ) {
                         Box(
                             modifier = Modifier
@@ -203,12 +243,12 @@ fun ExploreScreen(
                                     .border(2.dp, palette.background, CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text(text = person.emoji, fontSize = 25.sp)
+                                Text(text = lead.authorEmoji.ifBlank { "✨" }, fontSize = 25.sp)
                             }
                         }
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = person.name,
+                            text = lead.authorName,
                             style = MaterialTheme.typography.bodySmall,
                             color = palette.text,
                             maxLines = 1,
@@ -315,7 +355,7 @@ fun ExploreScreen(
                         color = palette.text
                     )
                     Text(
-                        text = "Suggested nearby · Demo profiles",
+                        text = "Within ${state.discoveryRadiusKm} km · Live profiles",
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.muted
                     )
@@ -333,17 +373,17 @@ fun ExploreScreen(
             if (visiblePeople.isEmpty()) {
                 item {
                     WeFriendEmptyState(
-                        message = "You have sent requests to everyone in this demo.",
+                        message = "No other visible users are in your discovery radius right now. Ask friends to sign in and enable nearby visibility.",
                         modifier = Modifier.widthIn(max = 600.dp)
                     )
                 }
             } else {
-                items(visiblePeople, key = { it.name }) { person ->
+                items(visiblePeople, key = { it.uid }) { person ->
                     PersonCard(
                         person = person,
                         actionLabel = "Connect",
                         isPrimaryAction = true,
-                        onActionClick = { onSendFriendRequest(person.name) },
+                        onActionClick = { onSendFriendRequest(person) },
                         modifier = Modifier.widthIn(max = 600.dp)
                     )
                 }
@@ -352,9 +392,9 @@ fun ExploreScreen(
             item {
                 WeFriendEmptyState(
                     message = if (state.invisibleMode) {
-                        "Invisible mode is on. Turn it off to appear here."
+                        "Invisible mode is on. Turn it off to appear in nearby discovery."
                     } else {
-                        "Enable nearby visibility to browse sample profiles."
+                        "Turn on nearby visibility to discover people nearby."
                     },
                     modifier = Modifier.widthIn(max = 600.dp)
                 )
@@ -363,7 +403,7 @@ fun ExploreScreen(
 
         item {
             Text(
-                text = "Real location is used only after you tap permission. Nearby profiles are still sample data; server-based matching is not connected.",
+                text = "Exact coordinates are never displayed to other users. Only your coarse area (~1 km) is stored when visibility is enabled, and Family Centre rules hide matching family contacts mutually.",
                 style = MaterialTheme.typography.bodySmall,
                 color = palette.muted,
                 modifier = Modifier
@@ -373,10 +413,25 @@ fun ExploreScreen(
         }
     }
 
+    activeStoryIndex?.let { idx ->
+        if (activeStoryList.isNotEmpty()) {
+            val safeIdx = idx.coerceIn(0, activeStoryList.lastIndex)
+            StoryViewerDialog(
+                stories = activeStoryList,
+                activeIndex = safeIdx,
+                fallbackAuthorName = state.profile.name,
+                onSelectIndex = { activeStoryIndex = it },
+                onToggleLike = onToggleStoryLike,
+                onStoryViewed = onStoryViewed,
+                onDismiss = { activeStoryIndex = null }
+            )
+        }
+    }
+
     if (showLocationConsentDialog) {
         ConfirmActionDialog(
             title = "Location permission",
-            message = "Use device location to show your area on the map? Coordinates are sent to the selected map provider for map rendering, not WeFriend servers in this demo.",
+            message = "Use device location to center the map and match within your selected radius? Only your coarse area (~1 km) is stored when visibility is turned on.",
             confirmText = "Allow",
             onConfirm = {
                 showLocationConsentDialog = false

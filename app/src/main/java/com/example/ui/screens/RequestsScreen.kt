@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.example.model.FriendRequestItem
 import com.example.model.WeFriendUiState
 import com.example.ui.components.PersonCard
 import com.example.ui.components.WeFriendEmptyState
@@ -29,7 +30,8 @@ import com.example.ui.theme.LocalWeFriendColors
 @Composable
 fun RequestsScreen(
     state: WeFriendUiState,
-    onAcceptRequest: (String) -> Unit,
+    onAcceptRequest: (FriendRequestItem) -> Unit,
+    onDeclineRequest: (FriendRequestItem) -> Unit,
     onBack: () -> Unit
 ) {
     val palette = LocalWeFriendColors.current
@@ -82,14 +84,30 @@ fun RequestsScreen(
                 )
             }
         } else {
-            items(state.incomingRequests, key = { it.name }) { person ->
-                PersonCard(
-                    person = person,
-                    actionLabel = "Accept",
-                    isPrimaryAction = true,
-                    onActionClick = { onAcceptRequest(person.name) },
-                    modifier = Modifier.widthIn(max = 600.dp)
-                )
+            items(state.incomingRequests, key = { it.requestId }) { req ->
+                Column(
+                    modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    PersonCard(
+                        person = req.person,
+                        actionLabel = "Accept",
+                        isPrimaryAction = true,
+                        onActionClick = { onAcceptRequest(req) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        WeFriendGhostButton(
+                            text = "Decline",
+                            onClick = { onDeclineRequest(req) },
+                            small = true,
+                            modifier = Modifier.testTag("decline_request_${req.requestId}")
+                        )
+                    }
+                }
             }
         }
 
@@ -103,7 +121,7 @@ fun RequestsScreen(
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = if (state.sentRequests.isNotEmpty()) {
-                        state.sentRequests.joinToString(", ")
+                        state.sentRequests.joinToString(", ") { it.person.name }
                     } else {
                         "No requests sent yet."
                     },

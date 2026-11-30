@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CallEnd
 import androidx.compose.material.icons.filled.Cameraswitch
 import androidx.compose.material.icons.filled.Mic
@@ -59,6 +60,8 @@ import java.util.Locale
 @Composable
 fun CallOverlayDialog(
     call: ActiveCallState,
+    onAcceptCall: () -> Unit,
+    onDeclineCall: () -> Unit,
     onToggleMute: () -> Unit,
     onToggleSpeaker: () -> Unit,
     onToggleVideo: () -> Unit,
@@ -84,7 +87,10 @@ fun CallOverlayDialog(
     )
 
     val statusText = when {
-        !call.isConnected -> if (call.callType == CallType.VIDEO) "Video calling…" else "Calling…"
+        call.isIncoming && !call.isConnected ->
+            if (call.callType == CallType.VIDEO) "Incoming video call…" else "Incoming audio call…"
+        !call.isConnected ->
+            if (call.callType == CallType.VIDEO) "Video calling…" else "Calling…"
         else -> durationText
     }
 
@@ -109,7 +115,7 @@ fun CallOverlayDialog(
                 .safeDrawingPadding()
                 .padding(horizontal = 20.dp, vertical = 18.dp)
         ) {
-            // Top bar: encrypted / demo pill & camera flip for video
+            // Top bar: live signaling status pill & camera flip for video
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -122,7 +128,7 @@ fun CallOverlayDialog(
                     color = Color.White.copy(alpha = 0.10f)
                 ) {
                     Text(
-                        text = if (call.callType == CallType.VIDEO) "Instagram-style Video Call · Demo" else "Instagram-style Audio Call · Demo",
+                        text = if (call.callType == CallType.VIDEO) "WeFriend Video Call" else "WeFriend Audio Call",
                         style = MaterialTheme.typography.bodySmall,
                         color = Color.White.copy(alpha = 0.85f),
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
@@ -247,56 +253,113 @@ fun CallOverlayDialog(
                 shape = RoundedCornerShape(32.dp),
                 color = Color(0xFF1C1C1E).copy(alpha = 0.92f)
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 14.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    CallControlButton(
-                        icon = if (call.isVideoOn) Icons.Filled.Videocam else Icons.Filled.VideocamOff,
-                        label = if (call.isVideoOn) "Video on" else "Video off",
-                        active = call.isVideoOn,
-                        onClick = onToggleVideo,
-                        modifier = Modifier.testTag("call_toggle_video_button")
-                    )
-                    CallControlButton(
-                        icon = if (call.isMuted) Icons.Filled.MicOff else Icons.Filled.Mic,
-                        label = if (call.isMuted) "Muted" else "Mute",
-                        active = call.isMuted,
-                        onClick = onToggleMute,
-                        modifier = Modifier.testTag("call_toggle_mute_button")
-                    )
-                    CallControlButton(
-                        icon = if (call.isSpeakerOn) Icons.Filled.VolumeUp else Icons.Filled.VolumeOff,
-                        label = "Speaker",
-                        active = call.isSpeakerOn,
-                        onClick = onToggleSpeaker,
-                        modifier = Modifier.testTag("call_toggle_speaker_button")
-                    )
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        IconButton(
-                            onClick = onEndCall,
-                            modifier = Modifier
-                                .size(56.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFFFF3040))
-                                .testTag("call_end_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.CallEnd,
-                                contentDescription = "End call",
-                                tint = Color.White,
-                                modifier = Modifier.size(26.dp)
+                if (call.isIncoming && !call.isConnected) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp, vertical = 16.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            IconButton(
+                                onClick = onDeclineCall,
+                                modifier = Modifier
+                                    .size(60.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFFFF3040))
+                                    .testTag("call_decline_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.CallEnd,
+                                    contentDescription = "Decline call",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(28.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "Decline",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White.copy(alpha = 0.85f)
                             )
                         }
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "End",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White.copy(alpha = 0.8f)
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            IconButton(
+                                onClick = onAcceptCall,
+                                modifier = Modifier
+                                    .size(60.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFF34C759))
+                                    .testTag("call_accept_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Call,
+                                    contentDescription = "Accept call",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(28.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "Accept",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White.copy(alpha = 0.85f)
+                            )
+                        }
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 14.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CallControlButton(
+                            icon = if (call.isVideoOn) Icons.Filled.Videocam else Icons.Filled.VideocamOff,
+                            label = if (call.isVideoOn) "Video on" else "Video off",
+                            active = call.isVideoOn,
+                            onClick = onToggleVideo,
+                            modifier = Modifier.testTag("call_toggle_video_button")
                         )
+                        CallControlButton(
+                            icon = if (call.isMuted) Icons.Filled.MicOff else Icons.Filled.Mic,
+                            label = if (call.isMuted) "Muted" else "Mute",
+                            active = call.isMuted,
+                            onClick = onToggleMute,
+                            modifier = Modifier.testTag("call_toggle_mute_button")
+                        )
+                        CallControlButton(
+                            icon = if (call.isSpeakerOn) Icons.Filled.VolumeUp else Icons.Filled.VolumeOff,
+                            label = "Speaker",
+                            active = call.isSpeakerOn,
+                            onClick = onToggleSpeaker,
+                            modifier = Modifier.testTag("call_toggle_speaker_button")
+                        )
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            IconButton(
+                                onClick = onEndCall,
+                                modifier = Modifier
+                                    .size(56.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFFFF3040))
+                                    .testTag("call_end_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.CallEnd,
+                                    contentDescription = "End call",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(26.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "End",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White.copy(alpha = 0.8f)
+                            )
+                        }
                     }
                 }
             }

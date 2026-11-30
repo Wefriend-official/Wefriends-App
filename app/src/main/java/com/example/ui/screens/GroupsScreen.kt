@@ -40,11 +40,11 @@ import com.example.ui.theme.LocalWeFriendColors
 fun GroupsScreen(
     state: WeFriendUiState,
     onCreateGroup: (name: String, desc: String, icon: String) -> Unit,
-    onJoinGroup: (Long) -> Unit,
-    onOpenGroup: (Long) -> Unit,
-    onLeaveGroup: (Long) -> Unit,
-    onDeleteGroup: (Long) -> Unit,
-    onInviteToGroup: (Long, String) -> Unit,
+    onJoinGroup: (String) -> Unit,
+    onOpenGroup: (String) -> Unit,
+    onLeaveGroup: (String) -> Unit,
+    onDeleteGroup: (String) -> Unit,
+    onInviteToGroup: (String, String) -> Unit,
     onShowToast: (String) -> Unit
 ) {
     val palette = LocalWeFriendColors.current
@@ -80,11 +80,11 @@ fun GroupsScreen(
             )
         }
 
-        items(state.groups, key = { it.id }) { group ->
+        items(state.groups, key = { it.docId }) { group ->
             GroupListCard(
                 group = group,
                 onPrimaryAction = {
-                    if (group.joined) onOpenGroup(group.id) else onJoinGroup(group.id)
+                    if (group.joined) onOpenGroup(group.docId) else onJoinGroup(group.docId)
                 },
                 onInviteClick = if (group.admin) {
                     { inviteTargetGroup = group }
@@ -181,7 +181,7 @@ fun GroupsScreen(
                 WeFriendTextField(
                     value = invitee,
                     onValueChange = { invitee = it },
-                    label = "Username or phone (demo only)",
+                    label = "Username or handle",
                     placeholder = "@friend"
                 )
             },
@@ -190,7 +190,7 @@ fun GroupsScreen(
                     text = "Send invite",
                     onClick = {
                         if (invitee.isNotBlank()) {
-                            onInviteToGroup(target.id, invitee)
+                            onInviteToGroup(target.docId, invitee)
                             inviteTargetGroup = null
                         }
                     },
@@ -251,7 +251,7 @@ fun GroupsScreen(
             title = "Leave group?",
             message = "You will leave ${group.name}. You can rejoin if it remains available.",
             onConfirm = {
-                onLeaveGroup(group.id)
+                onLeaveGroup(group.docId)
                 confirmLeaveGroup = null
             },
             onDismiss = { confirmLeaveGroup = null }
@@ -261,9 +261,9 @@ fun GroupsScreen(
     confirmDeleteGroup?.let { group ->
         ConfirmActionDialog(
             title = "Delete group?",
-            message = "This permanently removes ${group.name} from this demo.",
+            message = "This permanently deletes ${group.name} for all members.",
             onConfirm = {
-                onDeleteGroup(group.id)
+                onDeleteGroup(group.docId)
                 confirmDeleteGroup = null
             },
             onDismiss = { confirmDeleteGroup = null }

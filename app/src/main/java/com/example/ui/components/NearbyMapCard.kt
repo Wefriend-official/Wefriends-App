@@ -238,7 +238,7 @@ fun NearbyMapCard(
         Spacer(modifier = Modifier.height(6.dp))
 
         Text(
-            text = "Your location is requested only when you tap “Use my location”. Map imagery is provided by Esri/ArcGIS or OpenStreetMap depending on the selected layer. Coordinates are sent to the map provider to display the map; this demo does not send them to WeFriend servers.",
+            text = "Your location is requested only when you tap “Use my location”. Map imagery is provided by Esri/ArcGIS or OpenStreetMap depending on the selected layer. Only your coarse area (~1 km) is stored in Firestore for nearby discovery when visibility is turned on.",
             style = MaterialTheme.typography.bodySmall,
             color = palette.muted
         )
